@@ -3,7 +3,7 @@
 This document describes every automated test of this project: **what** it checks, **how** it works,
 and **why** it matters.
 
-**In numbers:** 21 tests on an Android 14 emulator, including 2 tests that confirm defects found in the app.
+**In numbers:** 23 tests on an Android 14 emulator, including 4 tests that confirm defects found in the app.
 
 ---
 
@@ -56,8 +56,9 @@ zero items.
 **TC-M10 – Line and total** – *@smoke* – 3 backpacks: the cart shows the right product, unit price and quantity, and a
 total of 3 × $29.99.
 
-**TC-M11 – Total of products with different prices** – 1 backpack + 2 bike lights: two lines, and a total equal to
-the sum of unit price × quantity ($49.97).
+**TC-M11 – Total of two different products and quantities** – sorts the catalog by price, adds 1 × the 1st product
+and 2 × the 3rd product, reading their names and prices on the product pages. The cart must show both products and a
+total equal to price 1 + 2 × price 2. Positions 2 and 7+ are avoided on purpose: they crash the app (DEFECT-3).
 
 **TC-M12 – Empty cart** – removing the last product shows "No Items", the "Go Shopping" button, and the cart badge
 disappears.
@@ -93,7 +94,8 @@ expiration date and security code fields show "Value looks invalid.".
 
 ## 7. Defects found (`known-defects.e2e.ts`)
 
-Both defects were found by reading the validation code of the app (white-box review), then confirmed by tests.
+DEFECT-1 and DEFECT-2 were found by reading the validation code of the app (white-box review). DEFECT-3 was revealed
+by the screen recording of a failing CI run, then explained by the code. All three are confirmed by tests.
 
 **DEFECT-1 – Truncated "country" error message.**
 *Steps:* log in, start a checkout, submit the empty shipping form.
@@ -109,6 +111,24 @@ Both defects were found by reading the validation code of the app (white-box rev
 *Cause:* in the validation code, the empty card number makes the field **label** visible instead of the field
 **error message** (`cardNumberTV` instead of `cardNumberErrorTV`) – a one-word copy-paste mistake.
 *Impact:* medium for usability: the order is blocked, but the user is not told which field is wrong.
+
+**DEFECT-3 – The app crashes when opening the 2nd product, or any product from the 7th on.**
+*Steps:* open the catalog, tap the image of the 2nd product (DEFECT-3a), or of "Sauce Labs Bike Light", the 7th
+product in the default order (DEFECT-3b).
+*Actual:* Android shows "My Demo App keeps stopping" and the app closes.
+*Expected:* the product page opens.
+*Cause:* opening a product reads a value from a 6-item array, indexed by the product position in the list.
+Its 2nd item is `null` (crash on position 2) and positions 7 and more are outside the array (crash on every
+product from the 7th on). The code marks the `null` as "intentionally introduced bug for demos".
+*Impact:* critical – most of the catalog cannot be opened.
+*How it was found:* TC-M11 kept failing because "the product page did not open". The screenshot of the failure
+showed the Android home screen, and the screen recording showed the crash dialog right after the tap. The test was
+not wrong: the app was.
+
+**DEFECT-4 (found in the code, not automated) – "Sauce Labs Bolt T-Shirt" is added 10 times.**
+The add-to-cart code replaces the chosen quantity by 10 for this product (also marked as intentional). It is not
+automated because, in the current catalog order, this product sits after the 6th position and opening it crashes
+the app (DEFECT-3).
 
 **Why characterization tests?** These tests assert the defect as it is today. The suite stays green while the
 defect is known and documented, and the test fails the day the defect is fixed – the signal to replace it with a
@@ -136,6 +156,16 @@ outcome (login screen, "Log In" back in the menu). *Lesson:* read the code that 
 at start-up; on the CI emulator Appium could not read the screen for 10 seconds and the whole spec was skipped.
 Relaunching the app (without clearing data) resets the in-memory state just as well, with a patient 60-second wait
 for the first screen.
+
+**A test that failed because the app crashed.** TC-M11 opened a second product, "Sauce Labs Bike Light", and the
+product page never appeared. A first fix (moving the product card away from the screen edge before tapping it) did
+not help. The screenshot attached to the failure showed the Android home screen; the screen recording showed
+"My Demo App keeps stopping" right after the tap. The app code then explained the crash (DEFECT-3).
+*Lesson:* when a test keeps failing, look at the evidence (screenshot, video) before changing the test again.
+The test now uses products that can be opened, and two new tests confirm the crash.
+
+**A crash dialog that can block the next test.** After a crash, Android keeps a "keeps stopping" dialog on top of
+everything. Every test now closes it, if present, before relaunching the app.
 
 **A driver installed twice.** Installing the Appium driver locally added it to `package.json`; the CI step that
 installed it again failed. The step now only checks the installed drivers.
