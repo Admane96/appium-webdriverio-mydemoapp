@@ -23,16 +23,15 @@ describe('Cart', () => {
   });
 
   it('TC-M11 the total adds up two different products and quantities', async () => {
-    // Products are picked by position after sorting by price. Positions 1 and 6+ are avoided on purpose:
-    // tapping them crashes the app (DEFECT-3, see known-defects.e2e.ts).
-    await catalog.sortBy('price-asc');
+    // Products picked by position in the default order: the 1st and 3rd products open safely.
+    // Avoided on purpose: position 2 and 7+ crash the app (DEFECT-3), and "Sauce Labs Bolt T-Shirt"
+    // is added 10 times whatever the quantity (DEFECT-4). See known-defects.e2e.ts.
     await catalog.openProductAt(0);
     const first = { title: await product.title.getText(), price: await product.priceValue() };
     await product.addToCart(1);
 
     await header.openMenuItem('Catalog');
     await catalog.waitForLoaded();
-    await catalog.sortBy('price-asc');
     await catalog.openProductAt(2);
     const second = { title: await product.title.getText(), price: await product.priceValue() };
     await product.addToCart(2);

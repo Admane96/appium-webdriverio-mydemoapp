@@ -92,3 +92,29 @@ describe('Known defects - app crashes when opening some products', () => {
     await expectAppToCrash();
   });
 });
+
+/**
+ * DEFECT-4 was first seen in the add-to-cart code, then caught by TC-M11: 2 items were requested, the cart had 10.
+ */
+describe('Known defects - wrong quantity added to the cart', () => {
+  beforeEach(async () => {
+    await restartCleanApp();
+  });
+
+  it('DEFECT-4 adding 1 "Sauce Labs Bolt T-Shirt" puts 10 of them in the cart', async () => {
+    // Sorted by price, the 3rd product is the Bolt T-Shirt ($15.99), and its position opens without crashing.
+    await catalog.sortBy('price-asc');
+    await catalog.openProductAt(2);
+    await expect(product.title).toHaveText('Sauce Labs Bolt T-Shirt');
+    const price = await product.priceValue();
+
+    await product.addToCart(1);
+
+    await expect(header.cartBadge).toHaveText('10');
+    await header.openCart();
+    await cart.waitForLoaded();
+    const [line] = await cart.lines();
+    expect(line.quantity).toBe(10);
+    expect(await cart.totalValue()).toBe(Math.round(price * 10 * 100) / 100);
+  });
+});
