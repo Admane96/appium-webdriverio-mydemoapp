@@ -1,0 +1,7 @@
+node_modules/
+apps/*.apk
+allure-results/
+allure-report/
+reports/
+logs/
+.DS_Store
