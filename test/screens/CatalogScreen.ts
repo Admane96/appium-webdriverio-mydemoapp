@@ -55,11 +55,41 @@ class CatalogScreen {
    */
   async openProduct(name: string): Promise<void> {
     await (await scrollToText(name)).waitForDisplayed();
-    const image = $(
-      `//*[@resource-id="${APP_PACKAGE}:id/titleTV" and @text="${name}"]/../*[@resource-id="${APP_PACKAGE}:id/productIV"]`,
-    );
-    await image.click();
+    const imageSelector = `//*[@resource-id="${APP_PACKAGE}:id/titleTV" and @text="${name}"]/../*[@resource-id="${APP_PACKAGE}:id/productIV"]`;
+    await this.bringIntoComfortZone(imageSelector);
+    await $(imageSelector).click();
     await byId('cartBt').waitForDisplayed();
+  }
+
+  /**
+   * Scrolling stops as soon as the product NAME is visible, so its card can sit at the very edge of the screen,
+   * under the header or behind the Android navigation bar, where a tap misses the image.
+   * This moves the card towards the middle of the screen before tapping it.
+   */
+  private async bringIntoComfortZone(selector: string): Promise<void> {
+    const { width, height } = await driver.getWindowSize();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const image = $(selector);
+      const visible = await image.isDisplayed().catch(() => false);
+      if (visible) {
+        const { y } = await image.getLocation();
+        const size = await image.getSize();
+        const top = y;
+        const bottom = y + size.height;
+        if (top > height * 0.15 && bottom < height * 0.85) return;
+        // Too low (or hidden): scroll content up; too high (under the header): scroll content down.
+        const direction = bottom >= height * 0.85 ? 'down' : 'up';
+        await driver.execute('mobile: scrollGesture', {
+          left: width * 0.1, top: height * 0.25, width: width * 0.8, height: height * 0.5,
+          direction, percent: 0.4,
+        });
+      } else {
+        await driver.execute('mobile: scrollGesture', {
+          left: width * 0.1, top: height * 0.25, width: width * 0.8, height: height * 0.5,
+          direction: 'down', percent: 0.3,
+        });
+      }
+    }
   }
 }
 
