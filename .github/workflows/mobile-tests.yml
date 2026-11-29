@@ -45,8 +45,9 @@ jobs:
 
       - run: npm ci
       - run: npm run typecheck
-      - name: Install the Appium UiAutomator2 driver
-        run: npx appium driver install uiautomator2
+      # The UiAutomator2 driver is a devDependency (installed by npm ci): this step only checks it.
+      - name: Check the Appium UiAutomator2 driver
+        run: npx appium driver list --installed
 
       # The app under test is the latest public release of Sauce Labs "My Demo App" for Android.
       - name: Download the app (APK)
