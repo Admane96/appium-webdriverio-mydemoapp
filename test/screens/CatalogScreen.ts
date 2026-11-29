@@ -1,4 +1,4 @@
-import { allById, byId, parsePrice, scrollToText } from '../helpers/app.js';
+import { APP_PACKAGE, allById, byId, firstById, parsePrice, scrollToText } from '../helpers/app.js';
 
 export type SortOption = 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc';
 
@@ -29,7 +29,7 @@ class CatalogScreen {
 
   async waitForLoaded(): Promise<void> {
     await this.title.waitForDisplayed();
-    await byId('titleTV').waitForDisplayed();
+    await firstById('titleTV').waitForDisplayed();
   }
 
   /** Names of the products currently visible on screen. */
@@ -49,8 +49,16 @@ class CatalogScreen {
     await this.waitForLoaded();
   }
 
+  /**
+   * Opens a product page. In this app only the product IMAGE reacts to a tap (not its name),
+   * so the test scrolls to the name, then taps the image of the same card.
+   */
   async openProduct(name: string): Promise<void> {
-    await (await scrollToText(name)).click();
+    await (await scrollToText(name)).waitForDisplayed();
+    const image = $(
+      `//*[@resource-id="${APP_PACKAGE}:id/titleTV" and @text="${name}"]/../*[@resource-id="${APP_PACKAGE}:id/productIV"]`,
+    );
+    await image.click();
     await byId('cartBt').waitForDisplayed();
   }
 }

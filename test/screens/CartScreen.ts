@@ -1,4 +1,4 @@
-import { allById, byId, parsePrice } from '../helpers/app.js';
+import { allById, byId, firstById, parsePrice } from '../helpers/app.js';
 
 export interface CartLine {
   title: string;
@@ -52,7 +52,7 @@ class CartScreen {
   }
 
   async removeFirstItem(): Promise<void> {
-    await byId('removeBt').click();
+    await firstById('removeBt').click();
   }
 
   async proceedToCheckout(): Promise<void> {
