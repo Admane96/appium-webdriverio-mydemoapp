@@ -12,7 +12,7 @@ import header from '../screens/HeaderBar.js';
 import cart from '../screens/CartScreen.js';
 import login, { USERS } from '../screens/LoginScreen.js';
 import { ADDRESS, paymentScreen, shippingScreen } from '../screens/CheckoutScreens.js';
-import { restartCleanApp } from '../helpers/app.js';
+import { dismissCrashDialogIfAny, isAppInForeground, restartCleanApp } from '../helpers/app.js';
 
 async function openShippingForm(): Promise<void> {
   await catalog.openProduct('Sauce Labs Backpack');
@@ -50,5 +50,45 @@ describe('Known defects (characterization tests)', () => {
     await expect(paymentScreen.error('cardNumber')).not.toBeDisplayed();
     // The order is still blocked, so the impact is on usability: the user does not know which field is wrong.
     await expect(paymentScreen.title).toBeDisplayed();
+  });
+});
+
+/**
+ * DEFECT-3 was confirmed by the screen recording of a CI run ("My Demo App keeps stopping"), then explained by
+ * the app code: opening a product reads a 6-item array whose 2nd item is null.
+ */
+describe('Known defects - app crashes when opening some products', () => {
+  beforeEach(async () => {
+    await restartCleanApp();
+  });
+
+  afterEach(async () => {
+    await dismissCrashDialogIfAny();
+  });
+
+  /** After the tap, the app must leave the foreground (crash) instead of showing the product page. */
+  async function expectAppToCrash(): Promise<void> {
+    await driver.waitUntil(async () => !(await isAppInForeground()), {
+      timeout: 15000,
+      interval: 1000,
+      timeoutMsg: 'The app did not crash: DEFECT-3 may be fixed, replace this test with a normal one',
+    });
+  }
+
+  it('DEFECT-3a tapping the 2nd product of the catalog crashes the app (null value)', async () => {
+    await catalog.waitForLoaded();
+
+    await catalog.tapProductAt(1);
+
+    await expectAppToCrash();
+  });
+
+  it('DEFECT-3b tapping the 7th product of the catalog crashes the app (index out of bounds)', async () => {
+    // In the default order (name ascending) the 7th product is "Sauce Labs Bike Light".
+    await catalog.waitForLoaded();
+
+    await catalog.tapProductByName('Sauce Labs Bike Light');
+
+    await expectAppToCrash();
   });
 });

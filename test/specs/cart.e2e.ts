@@ -22,21 +22,27 @@ describe('Cart', () => {
     expect(await cart.totalValue()).toBe(round2(29.99 * 3));
   });
 
-  it('TC-M11 the total adds up products of different prices', async () => {
-    await catalog.openProduct('Sauce Labs Backpack');
+  it('TC-M11 the total adds up two different products and quantities', async () => {
+    // Products are picked by position after sorting by price. Positions 1 and 6+ are avoided on purpose:
+    // tapping them crashes the app (DEFECT-3, see known-defects.e2e.ts).
+    await catalog.sortBy('price-asc');
+    await catalog.openProductAt(0);
+    const first = { title: await product.title.getText(), price: await product.priceValue() };
     await product.addToCart(1);
-    await driver.back();
+
+    await header.openMenuItem('Catalog');
     await catalog.waitForLoaded();
-    await catalog.openProduct('Sauce Labs Bike Light');
+    await catalog.sortBy('price-asc');
+    await catalog.openProductAt(2);
+    const second = { title: await product.title.getText(), price: await product.priceValue() };
     await product.addToCart(2);
+
     await header.openCart();
     await cart.waitForLoaded();
-
     const lines = await cart.lines();
-    const expected = round2(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0));
     expect(lines).toHaveLength(2);
-    expect(expected).toBe(round2(29.99 + 2 * 9.99));
-    expect(await cart.totalValue()).toBe(expected);
+    expect(lines.map((l) => l.title).sort()).toEqual([first.title, second.title].sort());
+    expect(await cart.totalValue()).toBe(round2(first.price + 2 * second.price));
   });
 
   it('TC-M12 removing the last product shows the empty cart', async () => {
