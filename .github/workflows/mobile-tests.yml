@@ -1,0 +1,119 @@
+name: Mobile Tests (Android)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  schedule:
+    - cron: '7 6 * * 1-5' # every weekday morning
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Appium tests on Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Hardware acceleration for the Android emulator on GitHub's Linux machines.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Install the Appium UiAutomator2 driver
+        run: npx appium driver install uiautomator2
+
+      # The app under test is the latest public release of Sauce Labs "My Demo App" for Android.
+      - name: Download the app (APK)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo saucelabs/my-demo-app-android --pattern '*.apk' --dir downloaded
+          ls -la downloaded
+          APK=$(ls downloaded/*.apk | grep -vi -e debug -e test | head -n 1)
+          if [ -z "$APK" ]; then APK=$(ls downloaded/*.apk | head -n 1); fi
+          echo "Using $APK"
+          cp "$APK" apps/mda.apk
+
+      - name: Run the tests on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: npm test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results
+          path: allure-results
+          retention-days: 14
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: junit-reports
+          path: reports
+          retention-days: 14
+          if-no-files-found: ignore
+
+  publish-report:
+    name: Publish Allure report
+    needs: android
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: allure-results
+          path: allure-results
+      - name: Generate Allure report
+        run: npx --yes allure-commandline@2 generate allure-results --clean -o allure-report
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: allure-report
+      - id: deployment
+        uses: actions/deploy-pages@v4
