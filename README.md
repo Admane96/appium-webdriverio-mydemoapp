@@ -16,7 +16,7 @@ End-to-end tests of **My Demo App**, the Sauce Labs Android shopping application
 |---|---|
 | **Native Android automation** | Appium 3 + UiAutomator2 driver, resource-id and accessibility-id selectors, `UiScrollable` |
 | **Screen Object Model** | [`test/screens/`](test/screens) – one class per screen, shared header bar |
-| **Test isolation on mobile** | Every test starts from a cleared, relaunched app (`mobile: clearApp`) |
+| **Test isolation on mobile** | Every test starts from a freshly relaunched app (cart, login and sort reset) |
 | **Data-driven tests** | One test per sort option, each with its own reading and comparison |
 | **Business rules** | Cart totals, delivery fee on the order review, disabled "Add to cart" at quantity 0 |
 | **Full user journey** | Guest → login required → shipping → payment → review → order complete |
@@ -83,6 +83,6 @@ Allure report (screenshots + videos of failures) → GitHub Pages
 ## Design decisions
 
 - **Why read the app source code?** The app is open source. Taking resource ids and messages from its layouts makes selectors exact from the first run, and reading the validation code revealed two defects that black-box testing would have taken longer to find.
-- **Why clear the app before every test?** On mobile, state survives between tests (cart, login, sort order). A cleared app makes every test independent and its failures reproducible.
+- **Why relaunch the app before every test?** On mobile, state survives between tests (cart, login, sort order). Closing and relaunching the app resets it, so every test is independent and its failures reproducible.
 - **Why record the screen?** A mobile failure is often a timing or rendering problem; a short video shows what happened much better than a stack trace.
 - **Why keep tests for known defects?** They document the defect where developers look, keep the suite green, and fail as soon as the defect is fixed, which is the signal to replace them with a normal test.
