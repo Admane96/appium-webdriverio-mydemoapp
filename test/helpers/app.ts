@@ -42,6 +42,7 @@ export const parsePrice = (text: string): number => {
  * and was too busy for Appium to read the screen on slow CI emulators.)
  */
 export async function restartCleanApp(): Promise<void> {
+  await dismissCrashDialogIfAny();
   await driver.terminateApp(APP_PACKAGE);
   await driver.activateApp(APP_PACKAGE);
   // Patient wait: a CI emulator can take a while to draw the first screen after a cold start.
@@ -63,4 +64,20 @@ export async function fill(name: string, value: string): Promise<void> {
   await field.clearValue();
   await field.setValue(value);
   if (await driver.isKeyboardShown()) await driver.hideKeyboard();
+}
+
+/**
+ * After an app crash, Android shows a "<app> keeps stopping" dialog that stays on top of everything.
+ * It is closed so it cannot block the next test.
+ */
+export async function dismissCrashDialogIfAny(): Promise<void> {
+  const closeButton = $('id:android:id/aerr_close');
+  if (await closeButton.isExisting().catch(() => false)) {
+    await closeButton.click();
+  }
+}
+
+/** True when the app is running in the foreground (Appium app state 4). */
+export async function isAppInForeground(): Promise<boolean> {
+  return (await driver.queryAppState(APP_PACKAGE)) === 4;
 }
