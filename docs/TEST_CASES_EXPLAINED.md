@@ -3,7 +3,7 @@
 This document describes every automated test of this project: **what** it checks, **how** it works,
 and **why** it matters.
 
-**In numbers:** 23 tests on an Android 14 emulator, including 4 tests that confirm defects found in the app.
+**In numbers:** 24 tests on an Android 14 emulator, including 5 tests that confirm 4 defects found in the app.
 
 ---
 
@@ -56,9 +56,9 @@ zero items.
 **TC-M10 – Line and total** – *@smoke* – 3 backpacks: the cart shows the right product, unit price and quantity, and a
 total of 3 × $29.99.
 
-**TC-M11 – Total of two different products and quantities** – sorts the catalog by price, adds 1 × the 1st product
-and 2 × the 3rd product, reading their names and prices on the product pages. The cart must show both products and a
-total equal to price 1 + 2 × price 2. Positions 2 and 7+ are avoided on purpose: they crash the app (DEFECT-3).
+**TC-M11 – Total of two different products and quantities** – adds 1 × the 1st product and 2 × the 3rd product of the
+catalog, reading their names and prices on the product pages. The cart must show both products and a total equal to
+price 1 + 2 × price 2. Products with known defects are avoided on purpose (DEFECT-3 and DEFECT-4).
 
 **TC-M12 – Empty cart** – removing the last product shows "No Items", the "Go Shopping" button, and the cart badge
 disappears.
@@ -95,7 +95,8 @@ expiration date and security code fields show "Value looks invalid.".
 ## 7. Defects found (`known-defects.e2e.ts`)
 
 DEFECT-1 and DEFECT-2 were found by reading the validation code of the app (white-box review). DEFECT-3 was revealed
-by the screen recording of a failing CI run, then explained by the code. All three are confirmed by tests.
+by the screen recording of a failing CI run, and DEFECT-4 by a wrong total in a calculation test; both were then
+explained by the code. All four are confirmed by tests.
 
 **DEFECT-1 – Truncated "country" error message.**
 *Steps:* log in, start a checkout, submit the empty shipping form.
@@ -125,10 +126,15 @@ product from the 7th on). The code marks the `null` as "intentionally introduced
 showed the Android home screen, and the screen recording showed the crash dialog right after the tap. The test was
 not wrong: the app was.
 
-**DEFECT-4 (found in the code, not automated) – "Sauce Labs Bolt T-Shirt" is added 10 times.**
-The add-to-cart code replaces the chosen quantity by 10 for this product (also marked as intentional). It is not
-automated because, in the current catalog order, this product sits after the 6th position and opening it crashes
-the app (DEFECT-3).
+**DEFECT-4 – Adding "Sauce Labs Bolt T-Shirt" to the cart always adds 10 items.**
+*Steps:* sort the catalog by price (ascending), open the 3rd product ("Sauce Labs Bolt T-Shirt", $15.99), add 1 item.
+*Actual:* the cart badge shows 10, the cart line has a quantity of 10 and a total of $159.90.
+*Expected:* 1 item, $15.99.
+*Cause:* the add-to-cart code replaces the chosen quantity by 10 for this product (marked as intentional).
+*Impact:* critical – the customer is overcharged. In TC-M11, 2 T-shirts were requested and the order total was
+$167.89 instead of $39.97: $127.92 too much.
+*How it was found:* first spotted while reading the code, then caught for real by the calculation test TC-M11,
+whose expected total did not match. A dedicated characterization test now confirms it.
 
 **Why characterization tests?** These tests assert the defect as it is today. The suite stays green while the
 defect is known and documented, and the test fails the day the defect is fixed – the signal to replace it with a
@@ -163,6 +169,10 @@ not help. The screenshot attached to the failure showed the Android home screen;
 "My Demo App keeps stopping" right after the tap. The app code then explained the crash (DEFECT-3).
 *Lesson:* when a test keeps failing, look at the evidence (screenshot, video) before changing the test again.
 The test now uses products that can be opened, and two new tests confirm the crash.
+
+**A total that did not add up.** After the crash fix, TC-M11 failed with an expected total of $39.97 and an actual
+total of $167.89. The difference is exactly 8 × $15.99: the app had added 10 T-shirts instead of 2 (DEFECT-4).
+*Lesson:* asserting on calculated values, not only on the presence of elements, is what catches costly defects.
 
 **A crash dialog that can block the next test.** After a crash, Android keeps a "keeps stopping" dialog on top of
 everything. Every test now closes it, if present, before relaunching the app.
