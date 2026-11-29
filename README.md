@@ -57,7 +57,7 @@ Requirements: Node.js 20+, Java 17, Android SDK with an emulator (Android Studio
 
 ```bash
 npm ci
-npm run driver:install                 # Appium UiAutomator2 driver
+npm run driver:check                   # the Appium UiAutomator2 driver comes with npm ci
 # Download the latest APK from https://github.com/saucelabs/my-demo-app-android/releases
 # and save it as apps/mda.apk, then start an Android emulator.
 npm test                               # all tests (Appium is started automatically)
