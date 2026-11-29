@@ -50,15 +50,34 @@ class CatalogScreen {
   }
 
   /**
+   * Taps the image of the product at this position in the visible grid (0 = first).
+   * WARNING (DEFECT-3): the app crashes for the 2nd product (index 1) and from the 7th product (index 6) on.
+   */
+  async tapProductAt(index: number): Promise<void> {
+    await firstById('productIV').waitForDisplayed();
+    await allById('productIV')[index].click();
+  }
+
+  async openProductAt(index: number): Promise<void> {
+    await this.tapProductAt(index);
+    await byId('cartBt').waitForDisplayed();
+  }
+
+  /**
    * Opens a product page. In this app only the product IMAGE reacts to a tap (not its name),
    * so the test scrolls to the name, then taps the image of the same card.
    */
   async openProduct(name: string): Promise<void> {
+    await this.tapProductByName(name);
+    await byId('cartBt').waitForDisplayed();
+  }
+
+  /** Scrolls to a product by its name and taps its image, without expecting the product page. */
+  async tapProductByName(name: string): Promise<void> {
     await (await scrollToText(name)).waitForDisplayed();
     const imageSelector = `//*[@resource-id="${APP_PACKAGE}:id/titleTV" and @text="${name}"]/../*[@resource-id="${APP_PACKAGE}:id/productIV"]`;
     await this.bringIntoComfortZone(imageSelector);
     await $(imageSelector).click();
-    await byId('cartBt').waitForDisplayed();
   }
 
   /**
