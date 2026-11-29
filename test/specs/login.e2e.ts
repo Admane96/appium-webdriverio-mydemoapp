@@ -40,8 +40,12 @@ describe('Login and logout', () => {
     await byText('Are you sure you want to logout').waitForDisplayed();
     await dialogConfirmButton().click();
 
-    await expect(byText('You are Successfully logged out.')).toBeDisplayed();
-    await dialogConfirmButton().click();
+    // Back on the login screen, logged out: the menu offers "Log In" again.
+    // (The app source contains a "You are Successfully logged out." message, but its display is disabled
+    // in the code, so the test checks the real result instead of that message.)
     await login.waitForLoaded();
+    await header.openMenu();
+    await expect(byText('Log In')).toBeDisplayed();
+    await expect(byText('Log Out')).not.toBeDisplayed();
   });
 });
