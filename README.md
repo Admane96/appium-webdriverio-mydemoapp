@@ -20,7 +20,8 @@ End-to-end tests of **My Demo App**, the Sauce Labs Android shopping application
 | **Data-driven tests** | One test per sort option, each with its own reading and comparison |
 | **Business rules** | Cart totals, delivery fee on the order review, disabled "Add to cart" at quantity 0 |
 | **Full user journey** | Guest → login required → shipping → payment → review → order complete |
-| **White-box test design** | Selectors, texts and rules taken from the app source code; 2 defects found this way and confirmed by tests |
+| **White-box test design** | Selectors, texts and rules taken from the app source code |
+| **Defects found** | 4 defects confirmed by tests, including 2 app crashes revealed by a CI screen recording |
 | **Characterization tests** | Known defects asserted as they are today, so the suite fails when they get fixed |
 | **Evidence on failure** | Screenshot + screen recording (video) of every failed test, attached to the report |
 | **Mobile CI** | [GitHub Actions](.github/workflows/mobile-tests.yml): KVM, Android 14 emulator (Pixel 6), Appium started by WebdriverIO |
@@ -29,16 +30,16 @@ End-to-end tests of **My Demo App**, the Sauce Labs Android shopping application
 
 ## Test coverage
 
-**21 tests** on 6 features.
+**23 tests** on 6 features, including 4 tests that confirm defects of the app.
 
 | Spec | Tests | Content |
 |---|---|---|
 | Catalog | 5 | Products with names and prices, 4 sort options (name and price, ascending and descending) |
 | Product details | 4 | Name and price, quantity +/-, "Add to cart" disabled at 0, cart badge |
-| Cart | 3 | Line and total, total of products with different prices, empty cart |
+| Cart | 3 | Line and total, total of two different products and quantities, empty cart |
 | Login and logout | 4 | Required username, required password, locked-out user, login then logout with confirmation |
 | Checkout | 3 | Full order with total = products + $5.99 delivery, shipping form errors, payment form blocked when empty |
-| Known defects | 2 | Truncated "country" error message, missing card number error message |
+| Known defects | 4 | Truncated "country" error message, missing card number error message, 2 crashes when opening some products |
 
 ## Project structure
 
@@ -74,7 +75,7 @@ push / pull request / weekday schedule
 Install: Node, Java, npm packages, Appium driver, latest APK
         │
         ▼
-Android 14 emulator (Pixel 6, KVM) → WebdriverIO starts Appium → 21 tests
+Android 14 emulator (Pixel 6, KVM) → WebdriverIO starts Appium → 23 tests
         │
         ▼
 Allure report (screenshots + videos of failures) → GitHub Pages
