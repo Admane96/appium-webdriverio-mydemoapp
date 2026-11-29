@@ -1,0 +1,127 @@
+# Test Cases Explained
+
+This document describes every automated test of this project: **what** it checks, **how** it works,
+and **why** it matters.
+
+**In numbers:** 21 tests on an Android 14 emulator, including 2 tests that confirm defects found in the app.
+
+---
+
+## 1. How the tests are built
+
+**Appium and WebdriverIO.** WebdriverIO drives the app through Appium 3 and its UiAutomator2 driver, the
+standard way to automate native Android apps. The WebdriverIO Appium service starts and stops the Appium server
+by itself, so a test run is a single command.
+
+**Selectors from the source code.** My Demo App is open source. Resource ids (`cartBt`, `totalPriceTV`...),
+accessibility labels ("Ascending order by price") and messages ("Username is required") were taken from its
+layouts and strings. Elements are found by resource id or accessibility id, never by fragile XPath, and
+`UiScrollable` scrolls to elements that are below the visible screen.
+
+**Screen Object Model.** Each screen is a class in `test/screens/` (catalog, product, cart, login, shipping,
+payment, review) plus a `HeaderBar` for the menu, sort and cart badge shown on every screen. The cart screen reads
+its rows into plain objects (title, unit price, quantity) so tests assert on data.
+
+**One clean app per test.** Before every test the app data is cleared and the app relaunched
+(`mobile: clearApp`). Cart, login state and sort order never leak from one test to the next.
+
+**Evidence on failure.** The screen is recorded during every test. When a test fails, a screenshot and the video
+are attached to the Allure report; when it passes, the video is dropped.
+
+---
+
+## 2. Catalog (`catalog.e2e.ts`)
+
+**TC-M01 – The catalog shows products with names and prices** – *@smoke*
+Checks the "Products" title, that products are displayed, that each has a price, and that every price is positive.
+
+**TC-M02 to TC-M05 – Sorting** – *data-driven, 4 tests*
+One test per sort option: name ascending, name descending, price ascending, price descending. Each opens the sort
+menu through the option's accessibility label, reads the visible names or prices and checks they are in the right
+order. *Why it matters:* sorting bugs are common and visible to every customer; one data table drives the four tests.
+
+## 3. Product details (`product.e2e.ts`)
+
+**TC-M06 – Name, price and default quantity** – *@smoke* – "Sauce Labs Backpack", $29.99, quantity 1.
+
+**TC-M07 – Quantity + and -** – goes to 3, then back to 2.
+
+**TC-M08 – "Add to cart" is disabled at quantity 0** – a business rule taken from the app code: a customer cannot add
+zero items.
+
+**TC-M09 – The cart badge shows the quantity added** – *@smoke* – no badge before, "2" after adding 2 items.
+
+## 4. Cart (`cart.e2e.ts`)
+
+**TC-M10 – Line and total** – *@smoke* – 3 backpacks: the cart shows the right product, unit price and quantity, and a
+total of 3 × $29.99.
+
+**TC-M11 – Total of products with different prices** – 1 backpack + 2 bike lights: two lines, and a total equal to
+the sum of unit price × quantity ($49.97).
+
+**TC-M12 – Empty cart** – removing the last product shows "No Items", the "Go Shopping" button, and the cart badge
+disappears.
+
+## 5. Login and logout (`login.e2e.ts`)
+
+**TC-M13 – Username required** – "Username is required".
+
+**TC-M14 – Password required** – "Enter Password".
+
+**TC-M15 – Locked-out user** – `alice@example.com` gets "Sorry this user has been locked out." and stays on the login
+screen.
+
+**TC-M16 – Login, then logout with confirmation** – *@smoke* – logs in as `bod@example.com`, logs out from the menu,
+confirms the native Android dialog, checks "You are Successfully logged out." and returns to the login screen. The
+dialog buttons are found by their Android id (`android:id/button1`), not by their text, whose case depends on the
+Android theme.
+
+## 6. Checkout (`checkout.e2e.ts`)
+
+**TC-M17 – Full order as a guest** – *@smoke*
+Adds 2 backpacks, goes to checkout and is redirected to the login screen (an account is required). After login the
+app goes straight on to the shipping form. The test fills the shipping address and the payment card, then checks
+on the review screen the delivery name and address, and that the total equals the products plus the $5.99
+"DHL Standard Delivery" fee ($65.97). It places the order and checks "Checkout Complete".
+*Why it matters:* the money path of the app, with its business rules, in one journey.
+
+**TC-M18 – Shipping form errors** – submitting the empty form shows the message of each mandatory field: full name,
+address, city, zip and country.
+
+**TC-M19 – Empty payment form** – submitting the empty payment form does not open the review screen, and the name,
+expiration date and security code fields show "Value looks invalid.".
+
+## 7. Defects found (`known-defects.e2e.ts`)
+
+Both defects were found by reading the validation code of the app (white-box review), then confirmed by tests.
+
+**DEFECT-1 – Truncated "country" error message.**
+*Steps:* log in, start a checkout, submit the empty shipping form.
+*Actual:* the country field shows "Please provide your" – the sentence stops before the field name.
+*Expected:* "Please provide your country.", like the other fields.
+*Cause:* the message is hard-coded incomplete in the layout and never replaced by the code.
+*Impact:* low, but visible and unprofessional; the user can guess the field from its position.
+
+**DEFECT-2 – No error message for an empty card number.**
+*Steps:* reach the payment form, submit it empty.
+*Actual:* name, expiration date and security code show "Value looks invalid."; the card number shows nothing.
+*Expected:* the same message under the card number.
+*Cause:* in the validation code, the empty card number makes the field **label** visible instead of the field
+**error message** (`cardNumberTV` instead of `cardNumberErrorTV`) – a one-word copy-paste mistake.
+*Impact:* medium for usability: the order is blocked, but the user is not told which field is wrong.
+
+**Why characterization tests?** These tests assert the defect as it is today. The suite stays green while the
+defect is known and documented, and the test fails the day the defect is fixed – the signal to replace it with a
+normal test of the correct behaviour.
+
+**Observation (not tested).** The login code accepts any non-empty password for any username except the locked-out
+one. This is intentional for a demo app, but would be a critical security defect in a real product.
+
+---
+
+## 8. CI/CD
+
+GitHub Actions enables hardware acceleration (KVM), installs Node.js, Java and the Appium UiAutomator2 driver,
+downloads the latest APK of the app from its official releases, starts an Android 14 emulator (Pixel 6 profile,
+animations disabled for stable tests) and runs the 21 tests. The Allure report, with screenshots and videos of
+failures, is published on GitHub Pages. The pipeline runs on every push and every weekday morning.

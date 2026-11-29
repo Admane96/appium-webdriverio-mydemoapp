@@ -1,0 +1,47 @@
+/** App-level helpers: selectors and a clean start for every test. */
+
+export const APP_PACKAGE = 'com.saucelabs.mydemoapp.android';
+
+/** Element by Android resource-id, e.g. byId('cartBt'). Resource ids come from the app layouts. */
+export const byId = (name: string) => $(`id:${APP_PACKAGE}:id/${name}`);
+
+/** All elements with this resource-id. */
+export const allById = (name: string) => $$(`id:${APP_PACKAGE}:id/${name}`);
+
+/** Element by its visible text. */
+export const byText = (text: string) => $(`android=new UiSelector().text("${text}")`);
+
+/** Scrolls the first scrollable view until an element with this exact text is visible. */
+export const scrollToText = (text: string) =>
+  $(`android=new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text("${text}"))`);
+
+/** Scrolls until an element with this resource-id is visible. */
+export const scrollToId = (name: string) =>
+  $(
+    `android=new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().resourceId("${APP_PACKAGE}:id/${name}"))`,
+  );
+
+/** "$ 29.99" -> 29.99 */
+export const parsePrice = (text: string): number => {
+  const value = Number(text.replace(/[^\d.]/g, ''));
+  if (Number.isNaN(value)) throw new Error(`Cannot parse a price from "${text}"`);
+  return value;
+};
+
+/**
+ * Starts every test from a clean app: clears its data (cart, login state, sort order)
+ * and relaunches it, so tests never depend on each other.
+ */
+export async function restartCleanApp(): Promise<void> {
+  await driver.execute('mobile: clearApp', { appId: APP_PACKAGE });
+  await driver.activateApp(APP_PACKAGE);
+  await byId('productTV').waitForDisplayed();
+}
+
+/** Types into a field after clearing it, then hides the keyboard so it never covers the next element. */
+export async function fill(name: string, value: string): Promise<void> {
+  const field = await scrollToId(name);
+  await field.clearValue();
+  await field.setValue(value);
+  if (await driver.isKeyboardShown()) await driver.hideKeyboard();
+}
