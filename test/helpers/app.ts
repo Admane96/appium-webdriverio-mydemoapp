@@ -8,6 +8,12 @@ export const byId = (name: string) => $(`id:${APP_PACKAGE}:id/${name}`);
 /** All elements with this resource-id. */
 export const allById = (name: string) => $$(`id:${APP_PACKAGE}:id/${name}`);
 
+/**
+ * First element of a list (product cards, cart rows). WebdriverIO 10 runs in strict mode: a single-element
+ * selector that matches several elements is refused, so lists are always addressed explicitly.
+ */
+export const firstById = (name: string) => $$(`id:${APP_PACKAGE}:id/${name}`)[0];
+
 /** Element by its visible text. */
 export const byText = (text: string) => $(`android=new UiSelector().text("${text}")`);
 
