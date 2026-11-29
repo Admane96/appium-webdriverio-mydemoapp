@@ -35,13 +35,26 @@ export const parsePrice = (text: string): number => {
 };
 
 /**
- * Starts every test from a clean app: clears its data (cart, login state, sort order)
- * and relaunches it, so tests never depend on each other.
+ * Starts every test from a fresh app, so tests never depend on each other.
+ *
+ * The app keeps the cart, the login state and the sort order in memory: closing and relaunching it resets
+ * them. (A first version cleared all app data instead; the app then rebuilt its whole database at start-up
+ * and was too busy for Appium to read the screen on slow CI emulators.)
  */
 export async function restartCleanApp(): Promise<void> {
-  await driver.execute('mobile: clearApp', { appId: APP_PACKAGE });
+  await driver.terminateApp(APP_PACKAGE);
   await driver.activateApp(APP_PACKAGE);
-  await byId('productTV').waitForDisplayed();
+  // Patient wait: a CI emulator can take a while to draw the first screen after a cold start.
+  await driver.waitUntil(
+    async () => {
+      try {
+        return await byId('productTV').isDisplayed();
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 60000, interval: 2000, timeoutMsg: 'The catalog did not appear within 60 s after relaunching the app' },
+  );
 }
 
 /** Types into a field after clearing it, then hides the keyboard so it never covers the next element. */
