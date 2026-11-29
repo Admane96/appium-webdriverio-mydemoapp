@@ -22,8 +22,8 @@ layouts and strings. Elements are found by resource id or accessibility id, neve
 payment, review) plus a `HeaderBar` for the menu, sort and cart badge shown on every screen. The cart screen reads
 its rows into plain objects (title, unit price, quantity) so tests assert on data.
 
-**One clean app per test.** Before every test the app data is cleared and the app relaunched
-(`mobile: clearApp`). Cart, login state and sort order never leak from one test to the next.
+**One fresh app per test.** Before every test the app is closed and relaunched. The app keeps the cart, the
+login state and the sort order in memory, so they never leak from one test to the next.
 
 **Evidence on failure.** The screen is recorded during every test. When a test fails, a screenshot and the video
 are attached to the Allure report; when it passes, the video is dropped.
@@ -72,9 +72,9 @@ disappears.
 screen.
 
 **TC-M16 – Login, then logout with confirmation** – *@smoke* – logs in as `bod@example.com`, logs out from the menu,
-confirms the native Android dialog, checks "You are Successfully logged out." and returns to the login screen. The
-dialog buttons are found by their Android id (`android:id/button1`), not by their text, whose case depends on the
-Android theme.
+confirms the native Android dialog, and checks that the login screen is back and that the menu offers "Log In"
+again instead of "Log Out". The dialog button is found by its Android id (`android:id/button1`), not by its text,
+whose case depends on the Android theme.
 
 ## 6. Checkout (`checkout.e2e.ts`)
 
@@ -119,7 +119,28 @@ one. This is intentional for a demo app, but would be a critical security defect
 
 ---
 
-## 8. CI/CD
+## 8. Problems met and how they were solved
+
+**Only the product image reacts to a tap.** The first tests tapped the product name and nothing happened. The app
+code showed that the tap listener is set on the image only. The test now scrolls to the name, then taps the image
+of the same card (XPath from the name to its sibling image).
+
+**WebdriverIO 10 strict mode.** A selector written for one element matched the 4 product names on screen and was
+refused. Lists are now always addressed explicitly (`firstById`, `allById`), which also makes the intent clearer.
+
+**A message that exists in the code but is never shown.** The logout test expected "You are Successfully logged
+out.". The string exists in the app, but its display is commented out in the code. The test now checks the real
+outcome (login screen, "Log In" back in the menu). *Lesson:* read the code that runs, not only the resources.
+
+**App too busy after clearing its data.** Clearing all app data before each test made the app rebuild its database
+at start-up; on the CI emulator Appium could not read the screen for 10 seconds and the whole spec was skipped.
+Relaunching the app (without clearing data) resets the in-memory state just as well, with a patient 60-second wait
+for the first screen.
+
+**A driver installed twice.** Installing the Appium driver locally added it to `package.json`; the CI step that
+installed it again failed. The step now only checks the installed drivers.
+
+## 9. CI/CD
 
 GitHub Actions enables hardware acceleration (KVM), installs Node.js, Java and the Appium UiAutomator2 driver,
 downloads the latest APK of the app from its official releases, starts an Android 14 emulator (Pixel 6 profile,
